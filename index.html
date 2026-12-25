@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en" data-host="web">
+<head>
+<meta charset="utf-8">
+<title>admitmaxx college planner</title>
+<meta name="description" content="Free college planner: live deadline countdowns, SAT and ACT rules, aid office links, scholarships, and a tool to compare financial aid offers.">
+<meta property="og:title" content="admitmaxx college planner">
+<meta property="og:description" content="Free college planner: live deadline countdowns, SAT and ACT rules, aid office links, scholarships, and a tool to compare financial aid offers.">
+<meta property="og:type" content="website">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232340d9'/%3E%3Ctext x='16' y='23' font-family='Arial' font-weight='900' font-size='22' fill='white' text-anchor='middle'%3Ea%3C/text%3E%3C/svg%3E">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800;900&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="#colleges">admitmaxx</a>
+  <nav aria-label="Sections">
+    <a href="#colleges">Colleges</a>
+    <a href="#scholarships">Scholarships</a>
+    <a href="#offers"><span class="big">Compare </span><span class="cap">offers</span></a>
+    <a href="#essays">Essays</a>
+    <a href="#plan">My plan <b id="planCount"></b></a>
+  </nav>
+  <div class="mode" id="mode" role="group" aria-label="Color mode"><button type="button" data-set-mode="light">Light</button><button type="button" data-set-mode="dark">Dark</button></div>
+</header>
+
+<main>
+<section id="v-colleges" class="view">
+  <div class="hero">
+    <div class="heroText">
+      <h1>Find colleges, their aid pages and every deadline</h1>
+      <label for="q">Search by name, nickname, city or state</label>
+      <input id="q" type="search" placeholder="Try Michigan, UCLA or Texas" autocomplete="off">
+    </div>
+    <div class="next"><h2>Next application deadlines</h2><div class="boxes" id="boxes"></div></div>
+  </div>
+  <aside class="notice">
+    <p><b>The CSS Profile is offline.</b> As of December 26, 2026, College Board expects the application to reopen on January 15, 2027. Several colleges have moved aid deadlines, so check with each aid office. The FAFSA still works, so you can file it now.</p>
+    <p><a class="blue" href="https://studentaid.gov/h/apply-for-aid/fafsa" target="_blank" rel="noopener">File the FAFSA</a> <a class="butter" href="https://finaid.cornell.edu/first-year-and-transfer-students-us" target="_blank" rel="noopener">Read Cornell's update</a></p>
+  </aside>
+  <div class="wrap">
+    <div class="filters">
+      <div><label for="fState">State</label><select id="fState"></select></div>
+      <div><label for="fType">Type</label><select id="fType"><option value="">Public and private</option><option>Public</option><option>Private</option></select></div>
+      <div><label for="fTest">SAT/ACT</label><select id="fTest"></select></div>
+      <div><label for="fSort">Sort by</label><select id="fSort"><option value="name">Name</option><option value="due">Next deadline</option><option value="net">Lowest average price</option><option value="admit">Highest acceptance rate</option></select></div>
+      <label class="check"><input id="fOpen" type="checkbox"> Still accepting applications</label>
+    </div>
+    <p class="count" id="cCount" role="status"></p>
+    <div class="cards" id="cList"></div>
+  </div>
+</section>
+
+<section id="v-scholarships" class="view" hidden>
+  <div class="band"><h1>Scholarships you can apply for</h1><p>Every link goes to the official page. You should never have to pay to apply for a scholarship.</p></div>
+  <div class="wrap">
+    <div class="filters">
+      <div class="wide"><label for="sq">Search</label><input id="sq" type="search" placeholder="Name or keyword" autocomplete="off"></div>
+      <div><label for="sGrade">Your grade</label><select id="sGrade"><option value="">Any grade</option><option value="9">9th</option><option value="10">10th</option><option value="11">11th</option><option value="12">12th</option></select></div>
+      <div><label for="sState">Your state</label><select id="sState"></select></div>
+      <div><label for="sTag">Interest</label><select id="sTag"></select></div>
+      <label class="check"><input id="sClosed" type="checkbox"> Show closed for this year</label>
+    </div>
+    <p class="count" id="sCount" role="status"></p>
+    <div class="cards" id="sList"></div>
+  </div>
+</section>
+
+<section id="v-offers" class="view" hidden>
+  <div class="band"><h1>What each college will really cost</h1><p>Copy the yearly numbers from each aid letter. Grants are free money. Loans have to be paid back, so they never make a college cheaper.</p></div>
+  <div class="wrap">
+    <div id="oResult" class="result" aria-live="polite"></div>
+    <div class="row"><button id="oAdd" type="button" class="main">Add an offer</button><button id="oClear" type="button">Clear the example offers</button></div>
+    <div id="oForms" class="forms"></div>
+    <div class="tips">
+      <h2>Before you decide</h2>
+      <ul>
+        <li>Ask whether winning an outside scholarship lowers the college's own grant. Some colleges cut their aid when you do.</li>
+        <li>Ask what GPA you need to keep each grant, and whether it lasts all four years.</li>
+        <li>Work-study is not paid up front. You earn it from a job during the year.</li>
+        <li>If the numbers don't work, you can ask the aid office to review your offer.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section id="v-essays" class="view" hidden>
+  <div class="band"><h1>Get feedback on your essay</h1><p id="eIntro">Claude rates your draft and points to the lines to work on. It won't write the essay for you, because colleges expect your own words.</p></div>
+  <div class="wrap essay">
+    <div class="write">
+      <div class="filters two">
+        <div><label for="eKind">Essay type</label><select id="eKind"><option>Personal statement</option><option>Why this college</option><option>Short supplement</option><option>Scholarship essay</option></select></div>
+        <div><label for="eLimit">Word limit</label><input id="eLimit" type="number" min="1" max="5000" inputmode="numeric"></div>
+      </div>
+      <label for="ePrompt">Essay question (optional)</label>
+      <input id="ePrompt" type="text" maxlength="600" autocomplete="off">
+      <label for="eText">Your draft</label>
+      <textarea id="eText" rows="16" maxlength="20000"></textarea>
+      <p class="count" id="eCount"></p>
+      <div class="row"><a id="eLink" class="btn main" href="https://claude.ai/artifact/QLEXcHSvabMg3KKpPvwbDX#essays" target="_blank" rel="noopener" hidden>Copy my draft and open Claude</a><button id="eGo" type="button" class="main">Rate my essay</button><button id="eStop" type="button" hidden>Stop</button><button id="eClear" type="button">Clear</button></div>
+      <p class="small" id="eAi" role="status"></p>
+      <p class="small" id="ePrivacy">Your draft stays in this browser. It is sent to Claude only when you press Rate my essay. The scores are practice feedback and can't predict an admission decision.</p>
+    </div>
+    <div class="feedback">
+      <h2>Quick checks</h2><ul id="eQuick" class="quick"></ul>
+      <div id="eOut"></div>
+    </div>
+  </div>
+</section>
+
+<section id="v-plan" class="view" hidden>
+  <div class="band"><h1>My plan</h1><p id="pNext"></p></div>
+  <div class="wrap">
+    <div id="pBody"></div>
+    <form id="pForm" class="filters add">
+      <div class="wide"><label for="pName">Add your own deadline</label><input id="pName" type="text" maxlength="120" placeholder="Ask for a recommendation letter" autocomplete="off"></div>
+      <div><label for="pDate">Date</label><input id="pDate" type="date"></div>
+      <button class="main">Add</button>
+    </form>
+    <p class="small">Your plan is saved in this browser only. Clearing your browser data erases it, so copy your list if you want a backup.</p>
+  </div>
+</section>
+</main>
+
+<footer>
+  <p><b>Always confirm dates on the college's own site before you rely on them.</b> Deadlines and links were checked on December 26, 2026. Countdowns end at 11:59 pm your time unless a time is shown.</p>
+  <p>Sources: each college's admissions and aid pages, the <a href="https://content.commonapp.org/Files/ReqGrid.pdf" target="_blank" rel="noopener">Common App 2026–27 requirements grid</a>, the <a href="https://collegescorecard.ed.gov/" target="_blank" rel="noopener">US Department of Education College Scorecard</a> for costs, admission rates and scores, and each scholarship's own page where it could be read. admitmaxx is not connected to any college.</p>
+</footer>
+
+<dialog id="dlg" aria-labelledby="dlgT"></dialog>
+<div id="toast" role="status" hidden></div>
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
