@@ -70,7 +70,7 @@ function findColleges({ q = "", state = "", type = "", test = "", open = false, 
   const words = q.toLowerCase().split(/\s+/).filter(Boolean);
   const list = COLLEGES.filter(c => {
     const hay = `${c.name} ${c.short} ${c.alias} ${c.city} ${c.state} ${STATES[c.state]}`.toLowerCase();
-    return words.every(w => hay.includes(w)) && (!state || c.state === state) && (!type || c.type === type) && (!test || c.test === test) && (!open || nextApp(c));
+    return words.every(w => hay.includes(w)) && (!state || c.state === state) && (!type || c.type === type) && (!test || c.test === test) && (!open || nextApp(c) || c.rolling);
   });
   const far = 9e15, dueOf = c => { const n = nextApp(c); return n ? due(n[1]).getTime() : far; };
   const by = { name: () => 0, due: (a, b) => dueOf(a) - dueOf(b), net: (a, b) => (a.net ?? far) - (b.net ?? far), admit: (a, b) => (b.admit ?? -1) - (a.admit ?? -1) }[sort];
@@ -81,9 +81,11 @@ const saveBtn = (kind, id, name) => {
   const on = !!S[kind][id];
   return `<button type="button" data-save="${kind}" data-id="${esc(id)}" aria-pressed="${on}" aria-label="${on ? "Remove" : "Save"} ${esc(name)}">${on ? "Saved" : "Save"}</button>`;
 };
+/* The middle half of students who sent scores. Never call these minimums: colleges rarely set one. */
+const typical = c => c.sat || c.act ? [c.sat && `SAT ${c.sat[0]}–${c.sat[1]}`, c.act && `ACT ${c.act[0]}–${c.act[1]}`].filter(Boolean).join(" or ") : c.test === "not used" ? "Scores aren't used" : "Not listed";
 function dueBox(c) {
   const a = nextApp(c), aid = nextAid(c);
-  const top = a ? `<small>${esc(a[0])}, ${nice(a[1])}</small>${timer(a[1])}` : `<small>Applications for fall 2027 have closed</small><b>Check for next year's dates</b>`;
+  const top = a ? `<small>${esc(a[0])}, ${nice(a[1])}</small>${timer(a[1])}` : c.rolling ? `<small>Rolling admission</small><b>Apply as early as you can</b>` : `<small>The main deadlines have passed</small><b>Check if it still takes applications</b>`;
   return `<div class="due">${top}${aid ? `<small>Aid forms due ${nice(aid[1])}</small>` : ""}</div>`;
 }
 function drawColleges() {
@@ -92,7 +94,7 @@ function drawColleges() {
   $("cList").innerHTML = list.map(c => `<article class="card">
     <header><h3>${esc(c.short)}</h3><p>${esc(c.city)}, ${esc(c.state)} · ${c.type}</p></header>
     ${dueBox(c)}
-    <dl><div><dt>SAT/ACT</dt><dd>${TEST[c.test][0]}</dd></div><div><dt>Accepts</dt><dd>${pct(c)}</dd></div><div><dt>Avg. price paid</dt><dd>${c.net ? usd(c.net) : "Not listed"}</dd></div></dl>
+    <dl><div><dt>SAT/ACT</dt><dd>${TEST[c.test][0]}</dd></div><div><dt>Accepts</dt><dd>${pct(c)}</dd></div><div><dt>Avg. price paid</dt><dd>${c.net ? usd(c.net) : "Not listed"}</dd></div><div class="full"><dt>Typical scores, not a minimum</dt><dd>${typical(c)}</dd></div></dl>
     <div class="links">${link(c.site, "Website", c.short + " website", "blue")}${link(c.aid, "Aid office", c.short + " aid office", "mint")}${c.portal ? link(c.portal[1], c.portal[0], c.short + " " + c.portal[0], "violet") : ""}</div>
     <div class="row"><button type="button" class="grow" data-open="${c.id}" aria-label="All details for ${esc(c.short)}">All details</button>${saveBtn("colleges", c.id, c.short)}</div>
   </article>`).join("") || `<div class="empty"><h3>No colleges match</h3><p>Only ${COLLEGES.length} colleges are included so far. Try a shorter search or fewer filters.</p><div class="row"><button type="button" id="cReset">Clear search and filters</button></div></div>`;
@@ -101,7 +103,7 @@ function drawColleges() {
 const parts = d => { const [n, h, m, s] = left(d).match(/\d+/g) || ["0", "00", "00", "00"]; return [n, `${h}:${m}:${s}`]; };
 function drawBoxes() {
   const seen = new Set();
-  const picks = findColleges({ open: true, sort: "due" }).filter(c => { const d = nextApp(c)[1]; return !seen.has(d) && seen.add(d); }).slice(0, 5);
+  const picks = findColleges({ open: true, sort: "due" }).filter(c => { const d = nextApp(c)?.[1]; return d && !seen.has(d) && seen.add(d); }).slice(0, 5);
   $("boxes").innerHTML = picks.map(c => {
     const [round, d] = nextApp(c), n = dayCount(d);
     return `<button type="button" class="box" data-open="${c.id}" data-box="${d}" aria-label="${esc(c.short)}, ${round}, ${nice(d)}, ${n === 0 ? "today" : plural(n, "day") + " left"}"><span class="num">${parts(d)[0]}</span><span class="unit">${parts(d)[0] === "1" ? "day" : "days"}</span><span class="clock">${parts(d)[1]}</span><b>${esc(c.short)}</b><span class="date">${due(d).toLocaleDateString("en-US", { month: "short", day: "numeric" })}</span></button>`;
@@ -116,11 +118,11 @@ function openCollege(id) {
     <div class="row">${saveBtn("colleges", c.id, c.short)}<a class="btn blue" href="${esc(c.site)}" target="_blank" rel="noopener">Website</a><a class="btn mint" href="${esc(c.aid)}" target="_blank" rel="noopener">Aid office</a>${c.portal ? `<a class="btn violet" href="${esc(c.portal[1])}" target="_blank" rel="noopener">${esc(c.portal[0])}</a>` : ""}</div>
     ${c.portal ? "" : `<p class="mute">We couldn't confirm a direct portal link. The aid office page can point you to the sign-in.</p>`}
     ${c.note ? `<p>${esc(c.note)}</p>` : ""}
-    <div><h3>Application deadlines</h3>${rows(c.rounds, "")}</div>
+    <div><h3>Application deadlines</h3>${c.rounds.length ? rows(c.rounds, "") : ""}${c.rolling ? "<p><b>Rolling admission.</b> The college reviews applications as they arrive, so apply as early as you can.</p>" : ""}</div>
     <div><h3>Financial aid deadlines</h3>${rows(c.aidDue, `We couldn't confirm this year's date. ${link(c.aid, "Check the aid office")}.`)}</div>
-    <div><h3>SAT and ACT</h3><p><b>${TEST[c.test][0]}.</b> ${c.note.includes("Some applicants must") ? "" : TEST[c.test][1]}</p>${c.sat ? `<p>Middle half of students who sent scores: SAT ${c.sat[0]}–${c.sat[1]}, ACT ${c.act[0]}–${c.act[1]}.</p>` : ""}</div>
-    <div><h3>Cost</h3><dl><div><dt>Full price a year${c.type === "Public" ? ", in-state" : ""}</dt><dd>${c.cost ? usd(c.cost) : "Not listed"}</dd></div><div><dt>Average after grants</dt><dd>${c.net ? usd(c.net) : "Not listed"}</dd></div><div><dt>Application fee</dt><dd>${c.fee ? usd(c.fee) : "See site"}</dd></div></dl>
-    ${c.type === "Public" ? `<p class="mute">Students from other states usually pay much more.</p>` : ""}<p>${link(c.calc, "Estimate your own price")}</p></div>
+    <div><h3>SAT and ACT</h3><p><b>${TEST[c.test][0]}.</b> ${c.note.includes("Some applicants must") ? "" : TEST[c.test][1]}</p>${c.sat || c.act ? `<p><b>Typical scores: ${typical(c)}.</b> Half of the students who sent scores were in this range, and a quarter were below it. It isn't a minimum. Check the college's site to see if it sets one.</p>` : ""}</div>
+    <div><h3>Cost</h3><dl><div><dt>Full price a year${c.type === "Public" ? ", in-state" : ""}</dt><dd>${c.cost ? usd(c.cost) : "Not listed"}</dd></div><div><dt>Average after grants</dt><dd>${c.net ? usd(c.net) : "Not listed"}</dd></div><div><dt>Application fee</dt><dd>${c.fee === 0 ? "Free" : c.fee ? usd(c.fee) : "See site"}</dd></div></dl>
+    ${c.type === "Public" ? `<p class="mute">Students from other states usually pay much more.</p>` : ""}${c.calc ? `<p>${link(c.calc, "Estimate your own price")}</p>` : ""}</div>
     <p class="mute">Deadlines from ${link(c.source, grid ? "the Common App requirements grid" : "the college's own page")}, checked ${nice(CHECKED)}.</p>
   </div>`;
   if (!$("dlg").open) $("dlg").showModal();
@@ -211,12 +213,12 @@ function planItems() {
 function drawPlan() {
   const items = planItems(), up = items.filter(i => isOpen(i.d)), past = items.filter(i => !isOpen(i.d)), todo = up.filter(i => !S.done[i.key]);
   const row = i => `<li class="${S.done[i.key] ? "done" : ""}"><input type="checkbox" id="d-${esc(i.key)}" data-done="${esc(i.key)}" ${S.done[i.key] ? "checked" : ""} aria-label="Done: ${esc(i.title)}, ${esc(i.sub)}"><div><b>${esc(i.title)}</b><div class="when">${esc(i.sub)} · ${nice(i.d)}</div></div>${timer(i.d)}${i.custom ? `<button type="button" class="x" data-uncustom="${esc(i.custom)}" aria-label="Remove ${esc(i.title)}">Remove</button>` : ""}</li>`;
-  $("pNext").textContent = todo.length ? `Next up: ${todo[0].title}, ${nice(todo[0].d)}.` : items.length ? "Nothing left to do right now." : "Save colleges and scholarships to see every deadline in one place.";
   const cs = Object.keys(S.colleges).map(id => byId[id]).filter(Boolean), ss = Object.keys(S.scholarships).map(id => schById[id]).filter(Boolean);
+  $("pNext").textContent = todo.length ? `Next up: ${todo[0].title}, ${nice(todo[0].d)}.` : items.length || cs.length || ss.length ? "Nothing with a set date right now." : "Save colleges and scholarships to see every deadline in one place.";
   $("pBody").innerHTML = (items.length ? `<div class="row" style="justify-content:space-between;align-items:center"><h2>Coming up</h2><button type="button" id="pCopy">Copy my list</button></div>
-    <ul class="plan">${up.map(row).join("") || "<li>No upcoming deadlines.</li>"}</ul>` : `<div class="empty"><h3>Your plan is empty</h3><p>Press Save on any college or scholarship and its deadlines will show up here.</p><div class="row"><a class="btn main" href="#colleges">Browse colleges</a><a class="btn" href="#scholarships">Browse scholarships</a></div></div>`)
+    <ul class="plan">${up.map(row).join("") || "<li>No upcoming deadlines.</li>"}</ul>` : cs.length || ss.length ? "<p>What you saved has no set dates, so apply as early as you can.</p>" : `<div class="empty"><h3>Your plan is empty</h3><p>Press Save on any college or scholarship and its deadlines will show up here.</p><div class="row"><a class="btn main" href="#colleges">Browse colleges</a><a class="btn" href="#scholarships">Browse scholarships</a></div></div>`)
     + (past.length ? `<details><summary>${plural(past.length, "passed deadline")}</summary><ul class="plan">${past.map(row).join("")}</ul></details>` : "")
-    + (cs.length ? `<h2>My colleges</h2><div class="saved">${cs.map(c => `<div class="card"><h3>${esc(c.short)}</h3><div><label for="r-${c.id}">How you're applying</label><select id="r-${c.id}" data-round="${c.id}"><option value="">Show every round</option>${c.rounds.map(([r, d]) => `<option value="${esc(r)}"${S.colleges[c.id].round === r ? " selected" : ""}>${esc(r)}${isOpen(d) ? "" : " (passed)"}</option>`).join("")}</select></div><div class="row"><button type="button" class="grow" data-open="${c.id}">Details</button><button type="button" data-save="colleges" data-id="${c.id}" aria-label="Remove ${esc(c.short)}">Remove</button></div></div>`).join("")}</div>` : "")
+    + (cs.length ? `<h2>My colleges</h2><div class="saved">${cs.map(c => `<div class="card"><h3>${esc(c.short)}</h3>${c.rolling ? "<p>Rolling admission. Apply as early as you can.</p>" : ""}${c.rounds.length ? `<div><label for="r-${c.id}">How you're applying</label><select id="r-${c.id}" data-round="${c.id}"><option value="">Show every round</option>${c.rounds.map(([r, d]) => `<option value="${esc(r)}"${S.colleges[c.id].round === r ? " selected" : ""}>${esc(r)}${isOpen(d) ? "" : " (passed)"}</option>`).join("")}</select></div>` : ""}<div class="row"><button type="button" class="grow" data-open="${c.id}">Details</button><button type="button" data-save="colleges" data-id="${c.id}" aria-label="Remove ${esc(c.short)}">Remove</button></div></div>`).join("")}</div>` : "")
     + (ss.length ? `<h2>My scholarships</h2><div class="saved">${ss.map(s => `<div class="card"><h3>${esc(s.name)}</h3><p>${esc(s.amount)}</p><div class="row"><a class="btn blue grow" href="${esc(s.url)}" target="_blank" rel="noopener">Official page</a><button type="button" data-save="scholarships" data-id="${s.id}" aria-label="Remove ${esc(s.name)}">Remove</button></div></div>`).join("")}</div>` : "");
   drawCount();
 }
