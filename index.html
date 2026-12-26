@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <title>admitmaxx college planner</title>
-<meta name="description" content="Free college planner: campus photos and virtual tours, a rough estimate of your chances, live deadline countdowns, SAT and ACT rules and typical scores, aid office links, scholarships, and a tool to compare financial aid offers.">
+<meta name="description" content="Free college planner: campus photos and virtual tours, a rough estimate of your chances, live deadline countdowns, SAT and ACT rules and typical scores, aid office links, scholarships, SAT practice, and a tool to compare financial aid offers.">
 <meta property="og:title" content="admitmaxx college planner">
-<meta property="og:description" content="Free college planner: campus photos and virtual tours, a rough estimate of your chances, live deadline countdowns, SAT and ACT rules and typical scores, aid office links, scholarships, and a tool to compare financial aid offers.">
+<meta property="og:description" content="Free college planner: campus photos and virtual tours, a rough estimate of your chances, live deadline countdowns, SAT and ACT rules and typical scores, aid office links, scholarships, SAT practice, and a tool to compare financial aid offers.">
 <meta property="og:type" content="website">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232340d9'/%3E%3Ctext x='16' y='23' font-family='Arial' font-weight='900' font-size='22' fill='white' text-anchor='middle'%3Ea%3C/text%3E%3C/svg%3E">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800;900&display=swap">
-<link rel="stylesheet" href="style.css?v=6071cc2b">
+<link rel="stylesheet" href="style.css?v=69e8a830">
 </head>
 <body>
 <header class="top">
@@ -21,6 +21,7 @@
     <a href="#scholarships">Scholarships</a>
     <a href="#offers"><span class="big">Compare </span><span class="cap">offers</span></a>
     <a href="#essays">Essays</a>
+    <a href="#sat">SAT<span class="big"> practice</span></a>
     <a href="#plan"><span class="big">My </span><span class="cap">plan</span> <b id="planCount"></b></a>
   </nav>
   <div class="mode" id="mode" role="group" aria-label="Color mode"><button type="button" data-set-mode="light">Light</button><button type="button" data-set-mode="dark">Dark</button></div>
@@ -144,6 +145,33 @@
   </div>
 </section>
 
+<section id="v-sat" class="view" hidden>
+  <div class="band"><h1>Practice for the SAT</h1><p>Every question comes with an explanation. We wrote them for this site in the style of the SAT, so none are from a real test. For full practice tests, use the free official ones linked here.</p></div>
+  <div class="wrap essay">
+    <div>
+      <div class="filters">
+        <div><label for="tTopic">Topic</label><select id="tTopic"></select></div>
+        <div><label for="tShow">Show</label><select id="tShow"><option value="">All questions</option><option value="new">Not answered yet</option><option value="missed">Ones I missed</option></select></div>
+      </div>
+      <div id="tCard" class="quiz"></div>
+    </div>
+    <div>
+      <h2>Your progress</h2>
+      <div id="tScore"></div>
+      <div class="row" style="margin-top:14px"><button id="tClear" type="button">Clear my answers</button></div>
+      <p class="small">Your answers are saved in this browser only.</p>
+      <h2 style="margin:30px 0 8px">Free official practice</h2>
+      <ul class="lines">
+        <li><span><b><a href="https://bluebook.collegeboard.org/students/download-bluebook" target="_blank" rel="noopener">Bluebook app</a></b><br>Full practice tests in the same app you use on test day</span></li>
+        <li><span><b><a href="https://satsuiteeducatorquestionbank.collegeboard.org/" target="_blank" rel="noopener">College Board question bank</a></b><br>Official questions you can sort by skill and difficulty</span></li>
+        <li><span><b><a href="https://www.khanacademy.org/digital-sat" target="_blank" rel="noopener">Khan Academy</a></b><br>Free lessons and practice for each skill</span></li>
+        <li><span><b><a href="https://satsuite.collegeboard.org/sat/dates-deadlines" target="_blank" rel="noopener">Test dates</a></b><br>When the SAT is given and when to register</span></li>
+      </ul>
+      <p class="small">The real SAT has 98 questions and takes 2 hours and 14 minutes. Some of its math questions ask you to type the answer. All of ours are multiple choice.</p>
+    </div>
+  </div>
+</section>
+
 <section id="v-plan" class="view" hidden>
   <div class="band"><h1>My plan</h1><p id="pNext"></p></div>
   <div class="wrap">
@@ -160,15 +188,16 @@
 
 <footer>
   <p><b>Always confirm dates on the college's own site before you rely on them.</b> Deadlines and links were checked on December 26, 2026. Countdowns end at 11:59 pm your time unless a time is shown.</p>
-  <p>Sources: each college's admissions and aid pages, the <a href="https://content.commonapp.org/Files/ReqGrid.pdf" target="_blank" rel="noopener">Common App 2026–27 requirements grid</a>, the <a href="https://collegescorecard.ed.gov/" target="_blank" rel="noopener">US Department of Education College Scorecard</a> for costs, admission rates and scores, and each scholarship's own page where it could be read. Campus photos are from <a href="https://commons.wikimedia.org/" target="_blank" rel="noopener">Wikimedia Commons</a>, and each photographer is credited in the college's details. admitmaxx is not connected to any college.</p>
-  <p>Visits are counted with <a href="https://www.goatcounter.com/help/privacy" target="_blank" rel="noopener">GoatCounter</a>, without cookies. Your application, plan, aid offers and essay drafts are not sent to it. Photos load from Wikimedia, which sees your IP address as any website does.</p>
+  <p>Sources: each college's admissions and aid pages, the <a href="https://content.commonapp.org/Files/ReqGrid.pdf" target="_blank" rel="noopener">Common App 2026–27 requirements grid</a>, the <a href="https://collegescorecard.ed.gov/" target="_blank" rel="noopener">US Department of Education College Scorecard</a> for costs, admission rates and scores, and each scholarship's own page where it could be read. Campus photos are from <a href="https://commons.wikimedia.org/" target="_blank" rel="noopener">Wikimedia Commons</a>, and each photographer is credited in the college's details. admitmaxx is not connected to any college. SAT is a trademark of College Board, which is not affiliated with this site and does not endorse it.</p>
+  <p>Visits are counted with <a href="https://www.goatcounter.com/help/privacy" target="_blank" rel="noopener">GoatCounter</a>, without cookies. Your application, plan, aid offers, essay drafts and practice answers are not sent to it. Photos load from Wikimedia, which sees your IP address as any website does.</p>
 </footer>
 
 <dialog id="dlg" aria-labelledby="dlgT"></dialog>
 <div id="toast" role="status" hidden></div>
-<script src="data.js?v=518a2c57"></script>
+<script src="data.js?v=fb80b96e"></script>
+<script src="sat.js?v=ce8f499d"></script>
 <script src="campus.js?v=efa3d736"></script>
-<script src="app.js?v=f31cdf2d"></script>
+<script src="app.js?v=faef7b74"></script>
 <script data-goatcounter="https://samrah.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
 </body>
 </html>

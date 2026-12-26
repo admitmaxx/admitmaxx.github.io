@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<title>admitmaxx self-check</title>
+<!-- Checks the chance estimate, the scholarships and the SAT questions. Run "python -m http.server" in this folder and open /test.html. -->
+<pre id="out">Running…</pre>
+<iframe id="site" src="index.html" hidden></iframe>
+<script>
+document.getElementById("site").onload = e => {
+  const { chance, rangeText } = e.target.contentWindow, out = [];
+  const ok = (name, pass) => { out.push((pass ? "ok    " : "FAIL  ") + name); console.assert(pass, name); };
+  const college = (admit, more) => ({ admit, test: "optional", sat: [1300, 1500], act: [29, 33], ...more });
+  const app = more => ({ gpa: "3.8", sat: "", act: "", courses: "", major: "", acts: [], awards: [], ...more });
+  const act = (level, role = "leader") => ({ name: "x", level, role, hours: "5" });
+  const star = app({ gpa: "4", sat: "1600", courses: "14", acts: Array(8).fill(act("nation")), awards: Array(5).fill({ name: "x", level: "nation" }) });
+
+  ok("no GPA or an impossible GPA gives no estimate", chance(college(.5), app({ gpa: "" })) === null && chance(college(.5), app({ gpa: "4.6" })) === null);
+  ok("a higher GPA never lowers the estimate", chance(college(.5), app({ gpa: "3.9" })).p > chance(college(.5), app({ gpa: "3.2" })).p);
+  ok("a higher SAT raises it", chance(college(.5), app({ sat: "1500" })).p > chance(college(.5), app({ sat: "1350" })).p);
+  ok("the better of SAT and ACT counts", chance(college(.5), app({ sat: "1500", act: "20" })).p === chance(college(.5), app({ sat: "1500" })).p);
+  ok("scores are ignored where they aren't used", chance(college(.3, { test: "not used" }), app({ sat: "1600" })).p === chance(college(.3, { test: "not used" }), app({ sat: "800" })).p);
+  ok("a low optional score hurts less than a low required one", chance(college(.5), app({ sat: "1000" })).p > chance(college(.5, { test: "required" }), app({ sat: "1000" })).p);
+  ok("very selective colleges are a reach for everyone", chance(college(.04), star).fit === "Reach" && chance(college(.19), star).fit === "Reach");
+  ok("even the strongest application stays under 20% at a 4% college", chance(college(.04), star).hi < .2);
+  ok("the range is in order and stays between 0 and 95%", [.03, .2, .5, .95].every(p => [star, app({ gpa: "1" })].every(a => { const r = chance(college(p), a); return r.lo > 0 && r.lo < r.hi && r.hi <= .95; })));
+  ok("more information narrows the range", (r => r.hi - r.lo)(chance(college(.5), app({ sat: "1400", courses: "4" }))) < (r => r.hi - r.lo)(chance(college(.5), app())));
+  ok("blank activities are skipped", chance(college(.5), app({ acts: [{ ...act("nation"), name: " " }] })).p === chance(college(.5), app()).p);
+  ok("ranges read well", rangeText({ lo: .001, hi: .004 }) === "under 1%" && rangeText({ lo: .003, hi: .02 }) === "2% or less" && rangeText({ lo: .41, hi: .58 }) === "40–60%");
+  const { SAT, SAT_TOPICS, SCHOLARSHIPS, STATES, pickSat, due } = e.target.contentWindow.eval("({ SAT, SAT_TOPICS, SCHOLARSHIPS, STATES, pickSat, due })");
+  const unique = list => new Set(list).size === list.length, topics = Object.values(SAT_TOPICS).flat();
+  ok("every SAT question has 4 different choices, a right answer and an explanation", SAT.every(q => q.q && q.why && unique(q.choices) && q.choices.length === 4 && q.answer in q.choices));
+  ok("SAT ids are unique and every topic has questions", unique(SAT.map(q => q.id)) && SAT.every(q => topics.includes(q.topic)) && topics.every(t => pickSat(t, "").length));
+  const [a, b] = SAT, done = { [a.id]: a.answer, [b.id]: (b.answer + 1) % 4 };
+  ok("missed shows only wrong answers, and not answered yet leaves out both", pickSat("", "missed", done).map(q => q.id).join() === b.id && pickSat("", "new", done).length === SAT.length - 2);
+  ok("a whole section covers all its topics", pickSat("Math", "").length + pickSat("Reading and writing", "").length === SAT.length);
+  ok("every scholarship has a secure link, real states, grades 9 to 12 and a valid date", unique(SCHOLARSHIPS.map(s => s.id)) && SCHOLARSHIPS.every(s => s.url.startsWith("https://") && s.name && s.amount && s.who && s.tags.length && s.grades.length && s.grades.every(g => g >= 9 && g <= 12) && s.states.every(x => STATES[x]) && (s.due === null || !isNaN(due(s.due)))));
+  document.getElementById("out").textContent = out.join("\n") + (out.some(l => l.startsWith("FAIL")) ? "\n\nSomething is wrong." : "\n\nAll good.");
+};
+</script>
+</html>

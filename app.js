@@ -18,7 +18,7 @@ const example = () => [
   { id: "ex1", ex: true, name: "Example State University", renew: "yes", v: { tuition: 12000, housing: 13500, books: 1200, travel: 1300, college: 2500, pell: 4000, state: 1000, outside: 0, work: 2000, fed: 5500, plus: 0 } },
   { id: "ex2", ex: true, name: "Example Private College", renew: "yes", v: { tuition: 62000, housing: 17000, books: 1200, travel: 1800, college: 52000, pell: 4000, state: 0, outside: 1000, work: 2500, fed: 5500, plus: 10000 } },
 ];
-const fresh = () => ({ colleges: {}, scholarships: {}, done: {}, custom: [], offers: example(), essay: { kind: "Personal statement", limit: 650, prompt: "", text: "", result: null }, app: { gpa: "", sat: "", act: "", courses: "", major: "", acts: [], awards: [] } });
+const fresh = () => ({ colleges: {}, scholarships: {}, done: {}, custom: [], offers: example(), essay: { kind: "Personal statement", limit: 650, prompt: "", text: "", result: null }, app: { gpa: "", sat: "", act: "", courses: "", major: "", acts: [], awards: [] }, sat: {} });
 let S = fresh();
 try {
   const old = JSON.parse(localStorage.getItem(KEY));
@@ -459,7 +459,43 @@ const themeWatch = new MutationObserver(drawMode); themeWatch.observe(root, { at
 osDark.addEventListener("change", drawMode);
 $("mode").onclick = e => { const m = e.target.dataset.setMode; if (!m) return; root.dataset.mode = m; drawMode(); try { localStorage.setItem("pennant.mode", root.dataset.mode); } catch { /* not saved */ } };
 
-const VIEWS = { colleges: drawColleges, chances: drawApp, scholarships: drawScholarships, offers: drawOfferForms, essays: () => { drawEssay(); drawEssayResult(); }, plan: drawPlan };
+/* ---------- SAT practice ---------- */
+$("tTopic").innerHTML = `<option value="">Everything</option>` + Object.entries(SAT_TOPICS).map(([part, list]) => `<optgroup label="${part}"><option value="${part}">All ${part.toLowerCase()}</option>${list.map(t => `<option>${t}</option>`).join("")}</optgroup>`).join("");
+/* The list is fixed when you pick it, so a question doesn't vanish once you answer it. S.sat keeps your latest answer to each. */
+let satList = [], satAt = 0, satAgain = new Set();
+const satRight = q => S.sat[q.id] === q.answer;
+function pickSat(topic, show, done = S.sat) {
+  return SAT.filter(q => (!topic || q.topic === topic || SAT_TOPICS[topic]?.includes(q.topic))
+    && (!show || (show === "new" ? !(q.id in done) : q.id in done && done[q.id] !== q.answer)));
+}
+function startSat() {
+  satList = pickSat($("tTopic").value, $("tShow").value); satAt = 0;
+  satAgain = new Set($("tShow").value === "missed" ? satList.map(q => q.id) : []);
+  drawSat();
+}
+function drawSat() {
+  const q = satList[satAt], show = $("tShow").value;
+  if (!q) $("tCard").innerHTML = `<div class="empty"><h3>${show === "missed" ? "No missed questions here" : "You've answered all of these"}</h3><p>Pick another topic, or set Show to “All questions”.</p></div>`;
+  else {
+    const mine = satAgain.has(q.id) ? undefined : S.sat[q.id], done = mine !== undefined, right = mine === q.answer;
+    $("tCard").innerHTML = `<p class="mute">Question ${satAt + 1} of ${satList.length} · ${q.topic} · ${q.level}</p>
+      ${q.text ? `<p class="passage">${esc(q.text)}</p>` : ""}<h2 id="tQ" class="ask" tabindex="-1">${esc(q.q)}</h2>
+      <div class="choices">${q.choices.map((c, i) => `<button type="button" data-choice="${i}"${done ? " disabled" : ""}${done && i === q.answer ? ` class="right"` : i === mine ? ` class="wrong"` : ""}><b>${"ABCD"[i]}</b><span>${esc(c)}</span>${done && i === q.answer ? "<b>Right answer</b>" : i === mine ? "<b>Your answer</b>" : ""}</button>`).join("")}</div>
+      ${done ? `<div id="tWhy" class="due" tabindex="-1"><b>${right ? "Correct." : "Not quite."}</b> ${esc(q.why)}</div>` : ""}
+      <div class="row"><button type="button" data-step="-1"${satAt ? "" : " disabled"}>Back</button><button type="button" data-step="1"${done ? ` class="main"` : ""}${satAt < satList.length - 1 ? "" : " disabled"}>${done ? "Next question" : "Skip"}</button>${done ? `<button type="button" data-step="0">Try again</button>` : ""}</div>`;
+  }
+  const count = list => [list.filter(x => x.id in S.sat).length, list.filter(satRight).length];
+  const [n, r] = count(SAT);
+  $("tScore").innerHTML = `<p>${n ? `You've answered ${n} of ${SAT.length} questions and got ${r} right.` : `Answer a question to start. There are ${SAT.length}.`}</p>` + Object.values(SAT_TOPICS).flat().map(t => {
+    const list = SAT.filter(x => x.topic === t), [a, b] = count(list);
+    return `<div class="score"><span>${t}</span><b>${a ? `${b} of ${a} right` : "Not started"}</b><div class="bar" aria-hidden="true"><i style="width:${b / list.length * 100}%"></i></div></div>`;
+  }).join("");
+  $("tClear").disabled = !n;
+}
+function answerSat(i) { const q = satList[satAt]; satAgain.delete(q.id); S.sat[q.id] = i; save(); drawSat(); $("tWhy").focus(); }
+function stepSat(by) { if (by) satAt += by; else satAgain.add(satList[satAt].id); drawSat(); $("tQ").focus(); }
+
+const VIEWS = { colleges: drawColleges, chances: drawApp, scholarships: drawScholarships, offers: drawOfferForms, essays: () => { drawEssay(); drawEssayResult(); }, sat: drawSat, plan: drawPlan };
 const here = () => VIEWS[location.hash.slice(1)] ? location.hash.slice(1) : "colleges";
 function route(scroll) {
   const v = here();
@@ -493,6 +529,8 @@ document.addEventListener("click", e => {
   else if (d.cut) { const list = S.app[d.cut], i = list.findIndex(x => x.id === d.id), [x] = list.splice(i, 1); save(); drawApp(); toast(`${x.name || "Entry"} removed`, () => { list.splice(i, 0, x); save(); if (here() === "chances") drawApp(); }); }
   else if (d.drop) { const i = S.offers.findIndex(o => o.id === d.drop), [o] = S.offers.splice(i, 1); save(); drawOfferForms(); toast(`${o.name || "Offer"} removed`, () => { S.offers.splice(i, 0, o); save(); drawOfferForms(); }); }
   else if (d.uncustom) { const i = S.custom.findIndex(x => x.id === d.uncustom), [x] = S.custom.splice(i, 1); save(); drawPlan(); toast("Deadline removed", () => { S.custom.splice(i, 0, x); save(); drawPlan(); }); }
+  else if (d.step) stepSat(+d.step);
+  else if (d.choice) answerSat(+d.choice);
   else if (t.id === "cReset") { clearFilters(); drawColleges(); $("q").focus(); }
   else if (t.id === "sReset") { $("sq").value = $("sGrade").value = $("sState").value = $("sTag").value = ""; drawScholarships(); $("sq").focus(); }
   else if (t.id === "pCopy") {
@@ -546,6 +584,11 @@ $("eClear").onclick = () => {
   const old = { ...S.essay }, put = x => { S.essay = x; $("ePrompt").value = x.prompt; $("eText").value = x.text; save(); drawEssay(); drawEssayResult(); };
   put({ ...old, prompt: "", text: "", result: null }); toast("Draft cleared", () => put(old));
 };
+for (const id of ["tTopic", "tShow"]) $(id).addEventListener("input", startSat);
+$("tClear").onclick = () => {
+  const old = S.sat, put = x => { S.sat = x; save(); startSat(); };
+  put({}); toast("Answers cleared", () => put(old));
+};
 addEventListener("hashchange", () => route(true));
 
 /* Update the clocks each second, and redraw when a deadline passes or the day changes. */
@@ -566,7 +609,7 @@ function tick() {
   if (passed || today !== day) { day = today; drawBoxes(); if (["colleges", "scholarships", "plan"].includes(here())) VIEWS[here()](); }
 }
 
-drawMode(); drawBoxes(); route(false); tick();
+startSat(); drawMode(); drawBoxes(); route(false); tick();
 (async () => {
   if (web) { aiSay("AI ratings are on the Claude version and need a free Claude account."); return; }
   aiSay("Connecting to Claude…");
