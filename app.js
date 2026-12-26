@@ -18,11 +18,11 @@ const example = () => [
   { id: "ex1", ex: true, name: "Example State University", renew: "yes", v: { tuition: 12000, housing: 13500, books: 1200, travel: 1300, college: 2500, pell: 4000, state: 1000, outside: 0, work: 2000, fed: 5500, plus: 0 } },
   { id: "ex2", ex: true, name: "Example Private College", renew: "yes", v: { tuition: 62000, housing: 17000, books: 1200, travel: 1800, college: 52000, pell: 4000, state: 0, outside: 1000, work: 2500, fed: 5500, plus: 10000 } },
 ];
-const fresh = () => ({ colleges: {}, scholarships: {}, done: {}, custom: [], offers: example(), essay: { kind: "Personal statement", limit: 650, prompt: "", text: "", result: null } });
+const fresh = () => ({ colleges: {}, scholarships: {}, done: {}, custom: [], offers: example(), essay: { kind: "Personal statement", limit: 650, prompt: "", text: "", result: null }, app: { gpa: "", sat: "", act: "", courses: "", major: "", acts: [], awards: [] } });
 let S = fresh();
 try {
   const old = JSON.parse(localStorage.getItem(KEY));
-  if (old && typeof old === "object") S = { ...S, ...old, essay: { ...S.essay, ...old.essay } };
+  if (old && typeof old === "object") S = { ...S, ...old, essay: { ...S.essay, ...old.essay }, app: { ...S.app, ...old.app } };
 } catch { /* storage blocked or damaged: start fresh */ }
 let warned = false;
 function save() {
@@ -66,11 +66,11 @@ $("fTest").innerHTML = options("Any test rule", Object.entries(TEST).map(([k, v]
 $("sState").innerHTML = options("Any state", Object.entries(STATES).sort(nameSort));
 $("sTag").innerHTML = options("Any interest", [...new Set(SCHOLARSHIPS.flatMap(s => s.tags))].filter(t => t !== "Any interest").sort().map(t => [t, t]));
 
-function findColleges({ q = "", state = "", type = "", test = "", open = false, sort = "name" }) {
+function findColleges({ q = "", state = "", type = "", test = "", fit = "", open = false, sort = "name" }) {
   const words = q.toLowerCase().split(/\s+/).filter(Boolean);
   const list = COLLEGES.filter(c => {
     const hay = `${c.name} ${c.short} ${c.alias} ${c.city} ${c.state} ${STATES[c.state]}`.toLowerCase();
-    return words.every(w => hay.includes(w)) && (!state || c.state === state) && (!type || c.type === type) && (!test || c.test === test) && (!open || nextApp(c) || c.rolling);
+    return words.every(w => hay.includes(w)) && (!state || c.state === state) && (!type || c.type === type) && (!test || c.test === test) && (!fit || chance(c)?.fit === fit) && (!open || nextApp(c) || c.rolling);
   });
   const far = 9e15, dueOf = c => { const n = nextApp(c); return n ? due(n[1]).getTime() : far; };
   const by = { name: () => 0, due: (a, b) => dueOf(a) - dueOf(b), net: (a, b) => (a.net ?? far) - (b.net ?? far), admit: (a, b) => (b.admit ?? -1) - (a.admit ?? -1) }[sort];
@@ -89,12 +89,14 @@ function dueBox(c) {
   return `<div class="due">${top}${aid ? `<small>Aid forms due ${nice(aid[1])}</small>` : ""}</div>`;
 }
 function drawColleges() {
-  const list = findColleges({ q: $("q").value, state: $("fState").value, type: $("fType").value, test: $("fTest").value, open: $("fOpen").checked, sort: $("fSort").value });
+  $("fFitBox").hidden = !ready(S.app); if (!ready(S.app)) $("fFit").value = "";
+  const list = findColleges({ q: $("q").value, state: $("fState").value, type: $("fType").value, test: $("fTest").value, fit: $("fFit").value, open: $("fOpen").checked, sort: $("fSort").value });
   $("cCount").textContent = list.length === COLLEGES.length ? `All ${COLLEGES.length} colleges` : `${list.length} of ${COLLEGES.length} colleges`;
   $("cList").innerHTML = list.map(c => `<article class="card">
+    ${CAMPUS[c.id].pics.length ? `<div class="pic">${photo(CAMPUS[c.id].pics[0], 500)}</div>` : ""}
     <header><h3>${esc(c.short)}</h3><p>${esc(c.city)}, ${esc(c.state)} · ${c.type}</p></header>
     ${dueBox(c)}
-    <dl><div><dt>SAT/ACT</dt><dd>${TEST[c.test][0]}</dd></div><div><dt>Accepts</dt><dd>${pct(c)}</dd></div><div><dt>Avg. price paid</dt><dd>${c.net ? usd(c.net) : "Not listed"}</dd></div><div class="full"><dt>Typical scores, not a minimum</dt><dd>${typical(c)}</dd></div></dl>
+    <dl><div><dt>SAT/ACT</dt><dd>${TEST[c.test][0]}</dd></div><div><dt>Accepts</dt><dd>${pct(c)}</dd></div><div><dt>Avg. price paid</dt><dd>${c.net ? usd(c.net) : "Not listed"}</dd></div><div class="full"><dt>Typical scores, not a minimum</dt><dd>${typical(c)}</dd></div>${ready(S.app) ? `<div class="full"><dt>Your estimate</dt><dd>${fitTag(chance(c))}</dd></div>` : ""}</dl>
     <div class="links">${link(c.site, "Website", c.short + " website", "blue")}${link(c.aid, "Aid office", c.short + " aid office", "mint")}${c.portal ? link(c.portal[1], c.portal[0], c.short + " " + c.portal[0], "violet") : ""}</div>
     <div class="row"><button type="button" class="grow" data-open="${c.id}" aria-label="All details for ${esc(c.short)}">All details</button>${saveBtn("colleges", c.id, c.short)}</div>
   </article>`).join("") || `<div class="empty"><h3>No colleges match</h3><p>Only ${COLLEGES.length} colleges are included so far. Try a shorter search or fewer filters.</p><div class="row"><button type="button" id="cReset">Clear search and filters</button></div></div>`;
@@ -118,6 +120,8 @@ function openCollege(id) {
     <div class="row">${saveBtn("colleges", c.id, c.short)}<a class="btn blue" href="${esc(c.site)}" target="_blank" rel="noopener">Website</a><a class="btn mint" href="${esc(c.aid)}" target="_blank" rel="noopener">Aid office</a>${c.portal ? `<a class="btn violet" href="${esc(c.portal[1])}" target="_blank" rel="noopener">${esc(c.portal[0])}</a>` : ""}</div>
     ${c.portal ? "" : `<p class="mute">We couldn't confirm a direct portal link. The aid office page can point you to the sign-in.</p>`}
     ${c.note ? `<p>${esc(c.note)}</p>` : ""}
+    ${campusPart(c)}
+    ${chancePart(c)}
     <div><h3>Application deadlines</h3>${c.rounds.length ? rows(c.rounds, "") : ""}${c.rolling ? "<p><b>Rolling admission.</b> The college reviews applications as they arrive, so apply as early as you can.</p>" : ""}</div>
     <div><h3>Financial aid deadlines</h3>${rows(c.aidDue, `We couldn't confirm this year's date. ${link(c.aid, "Check the aid office")}.`)}</div>
     <div><h3>SAT and ACT</h3><p><b>${TEST[c.test][0]}.</b> ${c.note.includes("Some applicants must") ? "" : TEST[c.test][1]}</p>${c.sat || c.act ? `<p><b>Typical scores: ${typical(c)}.</b> Half of the students who sent scores were in this range, and a quarter were below it. It isn't a minimum. Check the college's site to see if it sets one.</p>` : ""}</div>
@@ -127,6 +131,119 @@ function openCollege(id) {
   </div>`;
   if (!$("dlg").open) $("dlg").showModal();
   $("dlg").scrollTop = 0;
+}
+
+/* ---------- campus photos and tours ---------- */
+/* Photos stay on Wikimedia Commons. 500 and 960 are widths it keeps ready-made. */
+function photo([path, alt], w) {
+  const file = path.split("/").pop();
+  return `<img src="https://upload.wikimedia.org/wikipedia/commons/thumb/${esc(path)}/${w}px-${esc(file)}" alt="${esc(alt)}" loading="lazy" decoding="async">`;
+}
+const licence = l => l === "Public domain" ? "" : l.startsWith("CC0") ? "https://creativecommons.org/publicdomain/zero/1.0/" : `https://creativecommons.org/licenses/${l.slice(3).toLowerCase().replaceAll(" ", "/")}/`;
+function campusPart(c) {
+  const { at, tour, pics } = CAMPUS[c.id];
+  return `<div><h3>See the campus</h3>
+    ${pics.length ? `<div class="photos">${pics.map(p => { const url = licence(p[3]); return `<figure>${photo(p, 960)}<figcaption>${esc(p[1])}. ${link("https://en.wikipedia.org/wiki/File:" + p[0].split("/").pop(), "Photo")} by ${esc(p[2])}, ${url ? link(url, p[3]) : "public domain"}</figcaption></figure>`; }).join("")}</div>` : ""}
+    <div class="row">${tour ? `<a class="btn butter" href="${esc(tour)}" target="_blank" rel="noopener">Take the virtual tour</a>` : ""}<a class="btn" href="https://www.google.com/maps/@?api=1&amp;map_action=pano&amp;viewpoint=${at.join(",")}" target="_blank" rel="noopener">Look around in Street View</a></div>
+    ${tour ? "" : `<p class="mute">We couldn't confirm an official virtual tour. The college's website may have one.</p>`}</div>`;
+}
+
+/* ---------- chances ---------- */
+const LEVELS = [["school", "School"], ["region", "City or region"], ["state", "State"], ["nation", "National or higher"]];
+const ROLES = [["member", "Member"], ["leader", "Leader"], ["founder", "Founder"], ["job", "Paid job"], ["family", "Family care"]];
+const num = (x, lo, hi) => { const n = parseFloat(x); return n >= lo && n <= hi ? n : null; };
+const ready = a => num(a.gpa, .1, 4) != null;
+const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
+const sumTop = (list, n) => list.sort((a, b) => b - a).slice(0, n).reduce((t, x) => t + x, 0);
+/* Rule of thumb, not a trained model: start at the published admission rate, then move it up or down in log-odds.
+   The weights and the "usual" GPA, class and activity levels are our own judgment. Colleges don't publish them.
+   shortcut: one rate per college, split by home state or major if the Scorecard ever publishes those rates. */
+function chance(c, a = S.app) {
+  if (!ready(a) || !c.admit) return null;
+  const hard = c.admit < .2, mid = c.admit < .5, parts = [], tips = [];
+  let gaps = 0;
+  const add = (name, v, text) => parts.push({ name, v, text });
+
+  const gpa = num(a.gpa, .1, 4), usual = c.admit < .1 ? 3.95 : hard ? 3.9 : c.admit < .35 ? 3.8 : mid ? 3.7 : c.admit < .7 ? 3.55 : 3.4;
+  add("GPA", clamp((gpa - usual) / .2, -4, 1) * .45, `${gpa} against about ${usual} at colleges this selective`);
+
+  if (c.test !== "not used") {
+    const tries = [["SAT", num(a.sat, 400, 1600), c.sat], ["ACT", num(a.act, 1, 36), c.act]].filter(t => t[1] && t[2])
+      .map(([k, n, [lo, hi]]) => ({ k, n, lo, hi, z: (n - (lo + hi) / 2) / (hi - lo) * 1.35 })).sort((x, y) => y.z - x.z), t = tries[0];
+    if (t) {
+      const skip = c.test === "optional" && t.n < t.lo;
+      add(t.k, skip ? -.25 : clamp(t.z, -2.5, 1.5) * .6, `${t.n} is ${t.n < t.lo ? "below" : t.n > t.hi ? "above" : "inside"} the typical ${t.lo}–${t.hi}`);
+      if (skip) tips.push("Scores are optional here and yours is below the typical range, so think about not sending it.");
+    } else {
+      gaps++;
+      if (c.test === "required" && !num(a.sat, 400, 1600) && !num(a.act, 1, 36)) tips.push("You need an SAT or ACT score to apply here.");
+    }
+  }
+
+  const classes = num(a.courses, 0, 40);
+  if (classes == null) gaps++;
+  else { const want = hard ? 8 : mid ? 4 : 1; add("Advanced classes", clamp((classes - want) / 4, -1, 1) * .35, `${classes} against about ${want}`); }
+
+  const acts = a.acts.filter(x => x.name.trim());
+  if (!acts.length) gaps++;
+  else {
+    const worth = x => Math.max({ school: 0, region: 1, state: 2, nation: 3 }[x.level] + (x.role === "leader" || x.role === "founder" ? 1 : 0), x.role === "job" || x.role === "family" ? 1.5 : .5) + (num(x.hours, 0, 168) >= 10 ? .5 : 0);
+    const want = hard ? 8 : mid ? 4 : 2;
+    add("Activities", clamp((sumTop(acts.map(worth), 5) - want) / want, -1, 1) * (hard ? .5 : mid ? .35 : .15), `${acts.length} listed. Level, role and hours count`);
+  }
+  const won = a.awards.filter(x => x.name.trim());
+  if (won.length) add("Awards", Math.min(1, sumTop(won.map(x => ({ school: .2, region: .5, state: 1, nation: 2 }[x.level])), 3) / 4) * (mid ? .5 : .15), `${won.length} listed. Higher levels count more`);
+
+  const odds = Math.log(c.admit / (1 - c.admit)) + clamp(parts.reduce((t, p) => t + p.v, 0), -4, hard ? 1.3 : 1.6);
+  const at = x => 1 / (1 + Math.exp(-x)), wide = .4 + gaps * .1, p = at(odds);
+  return { p, lo: Math.min(.9, at(odds - wide)), hi: Math.min(.95, at(odds + wide)), fit: hard || p < .4 ? "Reach" : p < .7 ? "Target" : "Likely", parts, tips };
+}
+function rangeText({ lo, hi }) {
+  const r = x => x >= .2 ? Math.round(x * 20) * 5 : Math.round(x * 100);
+  const a = r(lo), b = r(hi);
+  return b < 1 ? "under 1%" : a < 1 ? `${b}% or less` : a >= b ? `about ${b}%` : `${a}–${b}%`;
+}
+const fitTag = r => `<span class="fit ${r.fit.toLowerCase()}">${r.fit}</span> ${rangeText(r)}`;
+const HARD_MAJOR = /comput|software|data sci|engineer|nurs|business|financ|econ|architect|film|artificial/i;
+function chancePart(c) {
+  const r = chance(c), effect = v => v > .1 ? "Helps" : v < -.1 ? "Hurts" : "About even";
+  if (!r) return `<div><h3>Your chances</h3><p>Add your GPA, scores and activities to see a rough estimate for this college.</p><div class="row" style="margin-top:10px"><a class="btn main" href="#chances" data-close>Add my application</a></div></div>`;
+  return `<div><h3>Your chances</h3><p class="big-fit">${fitTag(r)}</p>
+    <ul class="lines"><li><span><b>Starting point</b><br>${pct(c)} of all applicants get in</span></li>${r.parts.map(p => `<li><span><b>${p.name}</b><br>${esc(p.text)}</span><b>${effect(p.v)}</b></li>`).join("")}</ul>
+    ${r.tips.map(t => `<p>${t}</p>`).join("")}
+    ${c.admit < .2 ? "<p>Fewer than 1 in 5 applicants get in, so treat it as a reach no matter how strong you are.</p>" : ""}
+    ${HARD_MAJOR.test(S.app.major) ? `<p>${esc(S.app.major)} can be harder to get into than the college as a whole. Check if this college admits by major.</p>` : ""}
+    ${c.type === "Public" ? "<p>Public colleges often use different standards for students from other states. This estimate doesn't include that.</p>" : ""}
+    <p class="mute">A rule-of-thumb estimate, not a prediction. It can't see your essays, recommendations or what the college needs this year.</p></div>`;
+}
+const pick = (list, v) => list.map(([k, t]) => `<option value="${k}"${k === v ? " selected" : ""}>${t}</option>`).join("");
+function drawApp() {
+  const a = S.app;
+  for (const k of ["gpa", "sat", "act", "courses", "major"]) $("a-" + k).value = a[k];
+  $("aActs").innerHTML = a.acts.map((x, i) => `<div class="card" role="group" aria-label="Activity ${i + 1}">
+    <div><label for="${x.id}-name">Activity ${i + 1}</label><input id="${x.id}-name" data-item="acts" data-id="${x.id}" data-k="name" type="text" maxlength="100" placeholder="Debate team" autocomplete="off" value="${esc(x.name)}"></div>
+    <div class="filters three"><div><label for="${x.id}-role">Your role</label><select id="${x.id}-role" data-item="acts" data-id="${x.id}" data-k="role">${pick(ROLES, x.role)}</select></div>
+    <div><label for="${x.id}-level">Highest level</label><select id="${x.id}-level" data-item="acts" data-id="${x.id}" data-k="level">${pick(LEVELS, x.level)}</select></div>
+    <div><label for="${x.id}-hours">Hours a week</label><input id="${x.id}-hours" data-item="acts" data-id="${x.id}" data-k="hours" type="number" min="0" max="168" inputmode="numeric" value="${esc(x.hours)}"></div></div>
+    <div><label for="${x.id}-did">What you did (150 characters, like the Common App)</label><textarea id="${x.id}-did" data-item="acts" data-id="${x.id}" data-k="did" rows="2" maxlength="150">${esc(x.did)}</textarea></div>
+    <div class="row"><button type="button" data-cut="acts" data-id="${x.id}" aria-label="Remove ${esc(x.name || "activity " + (i + 1))}">Remove</button></div></div>`).join("");
+  $("aAwards").innerHTML = a.awards.map((x, i) => `<div class="award" role="group" aria-label="Award ${i + 1}">
+    <div><label for="${x.id}-name">Award ${i + 1}</label><input id="${x.id}-name" data-item="awards" data-id="${x.id}" data-k="name" type="text" maxlength="100" autocomplete="off" value="${esc(x.name)}"></div>
+    <div><label for="${x.id}-level">Level</label><select id="${x.id}-level" data-item="awards" data-id="${x.id}" data-k="level">${pick(LEVELS, x.level)}</select></div>
+    <button type="button" data-cut="awards" data-id="${x.id}" aria-label="Remove ${esc(x.name || "award " + (i + 1))}">Remove</button></div>`).join("");
+  $("aAddAct").disabled = a.acts.length >= 10; $("aAddAward").disabled = a.awards.length >= 5;
+  drawChances();
+}
+function drawChances() {
+  const a = S.app, bad = [["gpa", .1, 4, "Use your unweighted GPA, from 0.1 to 4.0."], ["sat", 400, 1600, "SAT scores run from 400 to 1600."], ["act", 1, 36, "ACT scores run from 1 to 36."], ["courses", 0, 40, "Enter 0 to 40 classes."]].filter(([k, lo, hi]) => {
+    const off = a[k] !== "" && num(a[k], lo, hi) == null; $("a-" + k).setAttribute("aria-invalid", off); return off; });
+  $("aBad").textContent = bad.map(b => b[3]).join(" ");
+  if (!ready(a)) { $("aOut").innerHTML = `<h2>Your estimates</h2><p class="mute">Enter your GPA to start. Each thing you add makes the range narrower.</p>`; return; }
+  const all = COLLEGES.map(c => [c, chance(c)]).filter(x => x[1]);
+  const mine = all.filter(([c]) => S.colleges[c.id]).sort((x, y) => y[1].p - x[1].p);
+  $("aOut").innerHTML = `<h2>Your estimates</h2><p>Pick a group to see those colleges.</p>
+    <div class="row fits">${["Reach", "Target", "Likely"].map(f => { const n = all.filter(x => x[1].fit === f).length; return `<button type="button" class="fit ${f.toLowerCase()}" data-fit="${f}"${n ? "" : " disabled"}><span class="num">${n}</span> ${f}</button>`; }).join("")}</div>
+    <h3>Colleges you saved</h3>${mine.length ? `<ul class="lines">${mine.map(([c, r]) => `<li><span><b>${esc(c.short)}</b><br>${fitTag(r)}</span><button type="button" data-open="${c.id}" aria-label="Why, for ${esc(c.short)}">See why</button></li>`).join("")}</ul>` : `<p>Press Save on a college and its estimate will show up here.</p><div class="row" style="margin-top:10px"><a class="btn" href="#colleges">Browse colleges</a></div>`}`;
 }
 
 /* ---------- scholarships ---------- */
@@ -342,7 +459,7 @@ const themeWatch = new MutationObserver(drawMode); themeWatch.observe(root, { at
 osDark.addEventListener("change", drawMode);
 $("mode").onclick = e => { const m = e.target.dataset.setMode; if (!m) return; root.dataset.mode = m; drawMode(); try { localStorage.setItem("pennant.mode", root.dataset.mode); } catch { /* not saved */ } };
 
-const VIEWS = { colleges: drawColleges, scholarships: drawScholarships, offers: drawOfferForms, essays: () => { drawEssay(); drawEssayResult(); }, plan: drawPlan };
+const VIEWS = { colleges: drawColleges, chances: drawApp, scholarships: drawScholarships, offers: drawOfferForms, essays: () => { drawEssay(); drawEssayResult(); }, plan: drawPlan };
 const here = () => VIEWS[location.hash.slice(1)] ? location.hash.slice(1) : "colleges";
 function route(scroll) {
   const v = here();
@@ -363,15 +480,20 @@ function toggleSave(kind, id) {
 }
 
 /* ---------- events ---------- */
+const clearFilters = () => { for (const id of ["q", "fState", "fType", "fTest", "fFit"]) $(id).value = ""; $("fOpen").checked = false; };
+/* A photo that can't load leaves no broken box behind. */
+document.addEventListener("error", e => { if (e.target.tagName === "IMG") e.target.closest(".pic,figure")?.remove(); }, true);
 document.addEventListener("click", e => {
   const t = e.target.closest("button,a"); if (!t) return;
   const d = t.dataset;
   if (d.open) openCollege(d.open);
   else if (d.save) toggleSave(d.save, d.id);
   else if ("close" in d) $("dlg").close();
+  else if (d.fit) { $("fFitBox").hidden = false; clearFilters(); $("fFit").value = d.fit; location.hash = "colleges"; }
+  else if (d.cut) { const list = S.app[d.cut], i = list.findIndex(x => x.id === d.id), [x] = list.splice(i, 1); save(); drawApp(); toast(`${x.name || "Entry"} removed`, () => { list.splice(i, 0, x); save(); if (here() === "chances") drawApp(); }); }
   else if (d.drop) { const i = S.offers.findIndex(o => o.id === d.drop), [o] = S.offers.splice(i, 1); save(); drawOfferForms(); toast(`${o.name || "Offer"} removed`, () => { S.offers.splice(i, 0, o); save(); drawOfferForms(); }); }
   else if (d.uncustom) { const i = S.custom.findIndex(x => x.id === d.uncustom), [x] = S.custom.splice(i, 1); save(); drawPlan(); toast("Deadline removed", () => { S.custom.splice(i, 0, x); save(); drawPlan(); }); }
-  else if (t.id === "cReset") { $("q").value = $("fState").value = $("fType").value = $("fTest").value = ""; $("fOpen").checked = false; drawColleges(); $("q").focus(); }
+  else if (t.id === "cReset") { clearFilters(); drawColleges(); $("q").focus(); }
   else if (t.id === "sReset") { $("sq").value = $("sGrade").value = $("sState").value = $("sTag").value = ""; drawScholarships(); $("sq").focus(); }
   else if (t.id === "pCopy") {
     const text = planItems().filter(i => isOpen(i.d)).map(i => `${S.done[i.key] ? "[x]" : "[ ]"} ${nice(i.d)}: ${i.title} (${i.sub})`).join("\n") || "No upcoming deadlines.";
@@ -379,13 +501,23 @@ document.addEventListener("click", e => {
   }
 });
 $("dlg").addEventListener("click", e => { if (e.target === $("dlg")) $("dlg").close(); });
-for (const id of ["q", "fState", "fType", "fTest", "fSort", "fOpen"]) $(id).addEventListener("input", drawColleges);
+for (const id of ["q", "fState", "fType", "fTest", "fFit", "fSort", "fOpen"]) $(id).addEventListener("input", drawColleges);
 for (const id of ["sq", "sGrade", "sState", "sTag", "sClosed"]) $(id).addEventListener("input", drawScholarships);
 $("oForms").addEventListener("input", e => {
   const { offer, k } = e.target.dataset, o = S.offers.find(x => x.id === offer); if (!o) return;
   if (k === "name" || k === "renew") o[k] = e.target.value; else o.v[k] = money(e.target.value);
   o.ex = false; save(); drawOffers();
 });
+$("v-chances").addEventListener("input", e => {
+  const { item, id, k } = e.target.dataset;
+  if (item) S.app[item].find(x => x.id === id)[k] = e.target.value;
+  else if (e.target.id.startsWith("a-")) S.app[e.target.id.slice(2)] = e.target.value;
+  else return;
+  save(); drawChances();
+});
+const addItem = (kind, more) => { const id = "i" + Date.now(); S.app[kind].push({ id, name: "", level: "school", ...more }); save(); drawApp(); $(id + "-name").focus(); };
+$("aAddAct").onclick = () => addItem("acts", { role: "member", hours: "", did: "" });
+$("aAddAward").onclick = () => addItem("awards");
 $("oAdd").onclick = () => { const id = "o" + Date.now(); S.offers.push({ id, name: "", renew: "yes", v: {} }); save(); drawOfferForms(); $(id + "-name").focus(); };
 $("oClear").onclick = () => { const old = S.offers; S.offers = old.filter(o => !o.ex); save(); drawOfferForms(); toast("Examples cleared", () => { S.offers = old; save(); drawOfferForms(); }); };
 $("pBody").addEventListener("change", e => {
